@@ -215,18 +215,20 @@ describe('adapt-contrib-textInput - to v7.3.0', async () => {
 
   whereFromPlugin('adapt-contrib-textInput - from <v7.3.0', { name: 'adapt-contrib-textInput', version: '<7.3.0' });
 
-  whereContent('adapt-contrib-textInput - where has textInput plugin', async () => {
+  whereContent('adapt-contrib-textInput - course or textInput', async () => {
     course = getCourse();
     components = getComponents('textinput');
-    return true;
+    return Boolean(course || components.length);
   });
 
   mutateContent('adapt-contrib-textInput - add correctAnswerPrefix', async () => {
+    if (!course) return true;
     if (!_.has(course, correctAnswerPrefixPath)) _.set(course, correctAnswerPrefixPath, 'The correct answer is');
     return true;
   });
 
   mutateContent('adapt-contrib-textInput - add correctAnswersPrefix', async () => {
+    if (!course) return true;
     if (!_.has(course, correctAnswersPrefixPath)) _.set(course, correctAnswersPrefixPath, 'Accepted correct answers include');
     return true;
   });
@@ -240,13 +242,13 @@ describe('adapt-contrib-textInput - to v7.3.0', async () => {
   });
 
   checkContent('adapt-contrib-textInput - check correctAnswerPrefix added', async () => {
-    const isValid = _.has(course, correctAnswerPrefixPath);
+    const isValid = !course || _.has(course, correctAnswerPrefixPath);
     if (!isValid) throw new Error(`${correctAnswerPrefixPath} not added`);
     return true;
   });
 
   checkContent('adapt-contrib-textInput - check correctAnswersPrefix added', async () => {
-    const isValid = _.has(course, correctAnswersPrefixPath);
+    const isValid = !course || _.has(course, correctAnswersPrefixPath);
     if (!isValid) throw new Error(`${correctAnswersPrefixPath} not added`);
     return true;
   });
@@ -272,7 +274,86 @@ describe('adapt-contrib-textInput - to v7.3.0', async () => {
     content: [{ _component: 'other' }]
   });
 
+  testSuccessWhere('course without textInput components', {
+    fromPlugins: [{ name: 'adapt-contrib-textInput', version: '7.2.7' }],
+    content: [{ _type: 'course' }]
+  });
+
+  testSuccessWhere('textInput component without a course', {
+    fromPlugins: [{ name: 'adapt-contrib-textInput', version: '7.2.7' }],
+    content: [{ _component: 'textinput' }]
+  });
+
   testStopWhere('incorrect version', {
     fromPlugins: [{ name: 'adapt-contrib-textInput', version: '7.3.0' }]
+  });
+});
+
+describe('adapt-contrib-textInput - to v@@RELEASE_VERSION', async () => {
+  const name = 'adapt-contrib-textInput';
+  let items;
+
+  whereFromPlugin('adapt-contrib-textInput - from <v@@RELEASE_VERSION', {
+    name,
+    version: '<@@RELEASE_VERSION'
+  });
+
+  whereContent('adapt-contrib-textInput - string item answers', async () => {
+    items = getComponents('textinput')
+      .flatMap(({ _items }) => Array.isArray(_items) ? _items : [])
+      .filter(item => typeof item?._answers === 'string')
+      .map(item => ({ item, answer: item._answers }));
+    return items.length;
+  });
+
+  mutateContent('adapt-contrib-textInput - wrap item answers', async () => {
+    items.forEach(({ item, answer }) => {
+      item._answers = [answer];
+    });
+    return true;
+  });
+
+  checkContent('adapt-contrib-textInput - check item answers', async () => {
+    const isValid = items.every(({ item, answer }) =>
+      _.isEqual(item._answers, [answer])
+    );
+    if (!isValid) throw new Error('Item _answers not converted to arrays');
+    return true;
+  });
+
+  updatePlugin('adapt-contrib-textInput - update to v@@RELEASE_VERSION', {
+    name,
+    version: '@@RELEASE_VERSION',
+    framework: '>=5.19.1'
+  });
+
+  testSuccessWhere('textInput items with string and array answers', {
+    fromPlugins: [{ name, version: '3.0.1' }],
+    content: [{
+      _component: 'textinput',
+      _items: [
+        { prefix: '', _answers: 'Correct', suffix: '' },
+        { _answers: ['Yes', 'Y'] }
+      ]
+    }]
+  });
+
+  testSuccessWhere('empty string answer', {
+    fromPlugins: [{ name, version: '@@CURRENT_VERSION' }],
+    content: [{ _component: 'textinput', _items: [{ _answers: '' }] }]
+  });
+
+  testStopWhere('no string answers in textInput items', {
+    fromPlugins: [{ name, version: '@@CURRENT_VERSION' }],
+    content: [
+      { _component: 'textinput', _items: [{ _answers: ['Correct'] }, {}] },
+      { _component: 'textinput' },
+      { _component: 'other', _items: [{ _answers: 'Correct' }] }
+    ]
+  });
+
+  testStopWhere('incorrect version', {
+    fromPlugins: [{ name, version: '@@RELEASE_VERSION' }],
+    content: [{ _component: 'textinput', _items: [{ _answers: 'Correct' }] }]
   });
 });
